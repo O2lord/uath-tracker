@@ -31,8 +31,9 @@ COPY --from=builder --chown=node:node /app/public ./public
 COPY --from=deps --chown=node:node /app/node_modules/postgres ./node_modules/postgres
 COPY --from=builder --chown=node:node /app/db ./db
 COPY --from=builder --chown=node:node /app/scripts ./scripts
-# bootstrap-admin.ts imports these two files; both depend on Node built-ins only.
+# bootstrap-admin.ts imports these three files; none needs an npm package.
 COPY --from=builder --chown=node:node /app/server/auth/password.ts ./server/auth/password.ts
+COPY --from=builder --chown=node:node /app/server/auth/pin.ts ./server/auth/pin.ts
 COPY --from=builder --chown=node:node /app/lib/staff-id.ts ./lib/staff-id.ts
 USER node
 EXPOSE 3000
