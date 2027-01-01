@@ -187,9 +187,9 @@ describe("editable roles", () => {
   it("copies in the migration exactly the Outlet and Lab ticks the Roles screen offers", () => {
     // The Item types ticks became per-section later, in their own migration.
     const later = ["view_item_types", "manage_item_types"];
-    const laterSql = readFileSync("db/migrations/20261231000100_store_item_types.sql", "utf8");
+    const laterSql = readFileSync("db/migrations/20270101000200_baseline.sql", "utf8");
     for (const p of later) expect(laterSql).toContain(`'${p}'`);
-    const sql = readFileSync("db/migrations/20261223000100_section_permissions.sql", "utf8").replace(/--.*$/gm, "");
+    const sql = readFileSync("db/migrations/20270101000200_baseline.sql", "utf8").replace(/--.*$/gm, "");
     for (const [kind, title] of [["outlet", "Outlet"], ["lab", "Lab"]] as const) {
       const list = sql.match(new RegExp(`array\\[([^\\]]*)\\]::text\\[\\] as ${kind}`))?.[1] ?? "";
       const copied = [...list.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
