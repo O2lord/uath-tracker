@@ -1,0 +1,267 @@
+@import "tailwindcss";
+
+/*
+ * Design tokens matched to the UATH staff portal (light only): neutral white and gray surfaces,
+ * one green (#0FA858, the portal's own theme colour) for brand, buttons, links and the active nav
+ * item, and a blue accent (#2563eb) for secondary badges. The green is taken from the portal's
+ * source; the blue and badge colours are estimated from a screenshot. White text on #0FA858 is
+ * about 3:1, fine for bold buttons and nav; use --side-title for small green text on white.
+ */
+:root {
+  --bg: #ffffff;
+  --surface: #ffffff;
+  --ink: #0a0a0a;
+  --muted: #737373;
+  --line: #e5e5e5;
+  --field: #f7f7f7;
+  --chip: #f5f5f5;
+
+  --brand: #0fa858;
+  --brand-ink: #ffffff;
+  --brand-soft: #dcf5e7;
+
+  --blue: #2563eb;
+  --blue-ink: #ffffff;
+
+  --ok: #2e7d4f;
+  --ok-soft: #e3f3e8;
+  --warn: #a15c07;
+  --warn-soft: #fbeccd;
+  --bad: #b3261e;
+  --bad-soft: #fbe0dd;
+
+  /* Solid status badges, as in the portal (Pending amber, Paid green). */
+  --badge-ok: #16a34a;
+  --badge-warn: #f59e0b;
+  --badge-bad: #dc2626;
+
+  --side: #ffffff;
+  --side-line: #e5e5e5;
+  --side-ink: #0a0a0a;
+  --side-muted: #737373;
+  --side-title: #0b7d42;
+  --side-on: #0fa858;
+  --side-on-ink: #ffffff;
+  --side-on-edge: #0fa858;
+
+  /* Dashboard charts and the stock-health card. */
+  --hero: #1f5a3a;
+  --hero-ink: #ffffff;
+  --hero-muted: #bfe0cb;
+  --chart-green: #0fa858;
+  --chart-green-soft: #b4ead0;
+  --chart-amber: #f59e0b;
+  --chart-blue: #2563eb;
+  --chart-red: #d6573f;
+  --track: #f5f5f5;
+
+  color-scheme: light;
+}
+
+/* Semantic colours, usable as bg-brand, text-muted, border-line and so on. */
+@theme inline {
+  --color-page: var(--bg);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-brand: var(--brand);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-soft: var(--brand-soft);
+  --color-field: var(--field);
+  --color-chip: var(--chip);
+  --color-blue: var(--blue);
+  --color-blue-ink: var(--blue-ink);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-badge-ok: var(--badge-ok);
+  --color-badge-warn: var(--badge-warn);
+  --color-badge-bad: var(--badge-bad);
+  --color-side: var(--side);
+  --color-side-line: var(--side-line);
+  --color-side-ink: var(--side-ink);
+  --color-side-muted: var(--side-muted);
+  --color-side-title: var(--side-title);
+  --color-side-on: var(--side-on);
+  --color-side-on-ink: var(--side-on-ink);
+  --color-side-on-edge: var(--side-on-edge);
+  --color-hero: var(--hero);
+  --color-hero-ink: var(--hero-ink);
+  --color-hero-muted: var(--hero-muted);
+  --color-chart-green: var(--chart-green);
+  --color-chart-green-soft: var(--chart-green-soft);
+  --color-chart-amber: var(--chart-amber);
+  --color-chart-blue: var(--chart-blue);
+  --color-chart-red: var(--chart-red);
+  --color-track: var(--track);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+/*
+ * Pages written before the redesign use Tailwind's zinc, red, green and amber scales directly.
+ * Pointing those at the palette above re-themes them without touching every page. New code
+ * should prefer the semantic colours above.
+ */
+@theme {
+  --color-zinc-200: #e5e5e5;
+  --color-zinc-300: #d4d4d4;
+  --color-zinc-400: #a3a3a3;
+  --color-zinc-500: #737373;
+  --color-zinc-600: #525252;
+  --color-zinc-900: #0a0a0a;
+  --color-red-600: #b3261e;
+  --color-green-600: #2e7d4f;
+  --color-green-700: #256b43;
+  --color-amber-600: #a15c07;
+  --color-amber-700: #8a4d05;
+}
+
+/* Light only for now: the dark: variant is switched off, so leftover dark: classes do nothing. */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+/*
+ * The Home page's web (components/home/WebHome.tsx). Everything sits at a fixed place on a 1440-wide board that is scaled to
+ * fit, so these use plain pixels. The green shades are the approved design's own.
+ */
+.wh-card,
+.wh-pill,
+.wh-pillb,
+.wh-hp {
+  font-family: var(--font-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
+  text-decoration: none;
+}
+.wh-card {
+  position: absolute;
+  box-sizing: border-box;
+  width: 216px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+  background: #fff;
+  border: 2px solid #5e9e6a;
+  border-radius: 12px;
+  font-size: 17px;
+  font-weight: 700;
+  color: #0f1a12;
+}
+.wh-card:hover,
+.wh-card:focus-visible {
+  background: #f3faf5;
+  border-color: #3d7a4e;
+}
+.wh-ico {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: #ddf0e2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.wh-pill,
+.wh-pillb,
+.wh-hp {
+  white-space: nowrap;
+  padding: 6px 14px;
+  background: #ddf0e2;
+  border: 2px solid #7db58a;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1f5c30;
+}
+.wh-pill,
+.wh-hp {
+  position: absolute;
+}
+/* The pills on the web are slimmer than the "+n more" pill: 24px high. */
+.wh-pill {
+  padding: 2px 10px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.wh-pill:hover,
+.wh-pill:focus-visible,
+.wh-hp:hover,
+.wh-hp:focus-visible,
+.wh-pillb:hover {
+  background: #c5e6ce;
+  border-color: #3d7a4e;
+}
+.wh-hp {
+  transform: translateX(-50%);
+}
+.wh-pillb {
+  display: block;
+  cursor: pointer;
+  user-select: none;
+}
+.wh-pillb::after {
+  content: "";
+  display: inline-block;
+  margin-left: 8px;
+  border: 4px solid transparent;
+  border-top: 5px solid #1f5c30;
+  border-bottom: 0;
+  vertical-align: middle;
+}
+.wh-pillb[aria-expanded="true"] {
+  background: #c5e6ce;
+  border-color: #3d7a4e;
+}
+.wh-drop {
+  position: absolute;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  animation: wh-sway 2.6s ease-in-out infinite alternate;
+}
+.wh-more {
+  position: absolute;
+  left: 0;
+  transform: translateX(-50%);
+}
+.wh-hang {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 0;
+  height: 0;
+}
+.wh-swing {
+  transform-origin: 0 0;
+  animation: wh-swing 3.4s ease-in-out infinite alternate;
+}
+@keyframes wh-swing {
+  0% { transform: rotate(5deg); }
+  100% { transform: rotate(-5deg); }
+}
+@keyframes wh-sway {
+  0% { transform: rotate(2.5deg); }
+  100% { transform: rotate(-2.5deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wh-swing,
+  .wh-drop {
+    animation: none;
+  }
+}

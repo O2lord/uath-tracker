@@ -1,0 +1,168 @@
+import Link from "next/link";
+import { requirePermission } from "@/server/auth/session";
+import { reportScope } from "@/server/domain/location-access";
+import { formatQuantity } from "@/lib/units";
+import { formatDuration } from "@/lib/duration";
+import { env } from "@/server/env";
+import { listOpenRequestBalances, listOutstandingIssued } from "@/server/services/report.service";
+import { tableClass, tdClass, thClass } from "@/components/ui/styles";
+import { StatCard } from "@/components/ui/StatCard";
+import { Tabs } from "@/components/ui/Tabs";
+import { Tag } from "@/components/ui/Tag";
+import { Pagination } from "@/components/ui/Pagination";
+import { pageOfArray, parsePage } from "@/lib/pagination";
+
+export const metadata = { title: "Outstanding bottles" };
+
+export default async function OutstandingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ bpage?: string; rpage?: string }>;
+}) {
+  const session = await requirePermission("view_reports");
+  const scope = reportScope(session);
+  const sp = await searchParams;
+  const hours = env().OUTSTANDING_HOURS;
+  const allRows = await listOutstandingIssued({ hours, locationIds: scope });
+  const openBalances = await listOpenRequestBalances({ locationIds: scope });
+  const openRequestCount = new Set(openBalances.map((b) => b.requestId)).size;
+  const bottlePage = pageOfArray(allRows, parsePage(sp.bpage));
+  const balancePage = pageOfArray(openBalances, parsePage(sp.rpage));
+  const rows = allRows;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <h1 className="sr-only">Outstanding</h1>
+
+      <Tabs
+        label="Outstanding"
+        // The Export button (components/ui/PageExport.tsx) fills this slot, on the same row as the tabs.
+        actions={<div data-export-slot="always" className="contents" />}
+        initialId={sp.rpage && !sp.bpage ? "requests" : "bottles"}
+        tabs={[
+          {
+            id: "bottles",
+            label: "Outstanding bottles",
+            count: rows.length,
+            content: (
+      <div className="flex flex-col gap-6">
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <StatCard value={rows.length} label="overdue bottles" tone={rows.length > 0 ? "warn" : "ok"} />
+        <StatCard value={rows.length > 0 ? formatDuration(Math.max(...rows.map((r) => r.hoursOut))) : 0} label="longest time out" tone={rows.length > 0 ? "bad" : "ok"} />
+        <StatCard value={hours} label="hour limit before a bottle is overdue" />
+      </div>
+
+      <section className="overflow-x-auto rounded-xl border border-line bg-surface px-2 py-1">
+        <table className={tableClass}>
+          <thead>
+            <tr>
+              <th className={thClass}>Serial</th>
+              <th className={thClass}>Item</th>
+              <th className={thClass}>Location</th>
+              <th className={thClass}>Issued for</th>
+              <th className={thClass}>Patient</th>
+              <th className={thClass}>Issued</th>
+              <th className={thClass}>Time out</th>
+            </tr>
+          </thead>
+          <tbody>
+            {bottlePage.rows.map((r) => (
+              <tr key={r.unitId}>
+                <td className={`${tdClass} font-mono`}>
+                  <Link href={`/reports/bottle/${r.serial}`} className="underline">
+                    {r.serial}
+                  </Link>
+                </td>
+                <td className={tdClass}>{r.itemName}</td>
+                <td className={tdClass}>{r.locationName}</td>
+                <td className={tdClass}>{/* The IX number speaks for itself; other kinds of reference keep their name. */}
+                  {r.issuedFor?.replace(/\bINVESTIGATION /g, "") ?? "-"}</td>
+                <td className={`${tdClass} font-mono`}>{r.patientHospitalNo ?? "-"}</td>
+                <td className={tdClass}>{r.issuedAt.toLocaleString("en-GB")}</td>
+                <td className={tdClass}>
+                  <Tag tone="warn">{formatDuration(r.hoursOut)}</Tag>
+                </td>
+              </tr>
+            ))}
+            {rows.length === 0 ? (
+              <tr>
+                <td className={tdClass} colSpan={7}>
+                  Nothing is overdue.
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+        <Pagination info={bottlePage} pathname="/reports/outstanding" params={{ rpage: sp.rpage }} param="bpage" noun="bottles" />
+      </section>
+      </div>
+            ),
+          },
+          {
+            id: "requests",
+            label: "Open request balances",
+            count: openRequestCount,
+            content: (
+      <div className="flex flex-col gap-6">
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <StatCard value={openRequestCount} label="requests with stock still to send" tone={openRequestCount > 0 ? "warn" : "ok"} />
+        <StatCard value={openBalances.reduce((n, b) => n + b.openBalance, 0)} label="items still to send" />
+        <StatCard value={openBalances.length > 0 ? Math.max(...openBalances.map((b) => b.daysOpen)) : 0} label="days open, longest" />
+      </div>
+
+      <section className="overflow-x-auto rounded-xl border border-line bg-surface px-2 py-1">
+        <table className={tableClass}>
+          <thead>
+            <tr>
+              <th className={thClass}>Request</th>
+              <th className={thClass}>Item</th>
+              <th className={thClass}>Requested by</th>
+              <th className={thClass}>Store</th>
+              <th className={thClass}>Approved</th>
+              <th className={thClass}>Sent</th>
+              <th className={thClass}>Still to send</th>
+              <th className={thClass}>In transit</th>
+              <th className={thClass}>Days open</th>
+            </tr>
+          </thead>
+          <tbody>
+            {balancePage.rows.map((b) => (
+              <tr key={`${b.requestId}-${b.itemName}`}>
+                <td className={`${tdClass} font-mono`}>
+                  <Link href={`/store/requests/${b.requestCode}`} className="underline">
+                    {b.requestCode}
+                  </Link>
+                </td>
+                <td className={tdClass}>{b.itemName}</td>
+                <td className={tdClass}>{b.requestingName}</td>
+                <td className={tdClass}>{b.storeName}</td>
+                <td className={tdClass}>{formatQuantity(b.approved)}</td>
+                <td className={tdClass}>{formatQuantity(b.dispatched)}</td>
+                <td className={tdClass}>
+                  <Tag tone="warn">{formatQuantity(b.openBalance)}</Tag>
+                </td>
+                <td className={tdClass}>{b.inTransit > 0 ? b.inTransit : "-"}</td>
+                <td className={tdClass}>{b.daysOpen}</td>
+              </tr>
+            ))}
+            {openBalances.length === 0 ? (
+              <tr>
+                <td className={tdClass} colSpan={9}>
+                  No approved request has stock left to send.
+                </td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+        <Pagination info={balancePage} pathname="/reports/outstanding" params={{ bpage: sp.bpage }} param="rpage" noun="lines" />
+      </section>
+      </div>
+            ),
+          },
+        ]}
+      />
+    </div>
+  );
+}

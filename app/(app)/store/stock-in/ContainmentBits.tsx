@@ -1,0 +1,75 @@
+import Link from "next/link";
+import { SmartPrint } from "@/components/labels/SmartPrint";
+import { BackButton } from "@/components/ui/BackButton";
+import { linkButtonClass } from "@/components/ui/styles";
+import { Tag } from "@/components/ui/Tag";
+
+// Small pieces shared by the pages that walk down a delivery: batch -> carton -> pack -> bottle.
+
+/** Back button for the pages that walk down a delivery. */
+export function BackLink({ href }: { href: string }) {
+  return <BackButton href={href} />;
+}
+
+/** A small caption above a value, for the details panel of a page. */
+export function Detail({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <div className="text-xs font-semibold uppercase tracking-wide text-muted">{label}</div>
+      <div className="mt-0.5 break-words text-[15px] font-medium text-ink">{children}</div>
+    </div>
+  );
+}
+
+const STATE_TEXT: Record<string, string> = {
+  IN_STOCK: "In stock",
+  IN_TRANSIT: "In transit",
+  MISSING_IN_TRANSIT: "Missing in transit",
+  ISSUED: "Issued",
+  RETURNED: "Returned",
+  VOIDED: "Voided",
+  WRITTEN_OFF: "Written off",
+};
+
+export function stateText(state: string): string {
+  return STATE_TEXT[state] ?? state;
+}
+
+/**
+ * The actions at the end of a table row: print this one label on its own (any CN, PK or CT code), and, for a carton
+ * or a pack, open the page of what is inside it.
+ */
+export function RowActions({ labelCode, open }: { labelCode: string; open?: string }) {
+  return (
+    <div className="flex items-center justify-end gap-3">
+      <SmartPrint
+        pdfHref={`/api/labels?serial=${encodeURIComponent(labelCode)}&format=pdf`}
+        tsplHref={`/api/labels?serial=${encodeURIComponent(labelCode)}&format=tspl`}
+        className="whitespace-nowrap text-sm font-semibold text-side-title underline"
+      >
+        Print label
+      </SmartPrint>
+      {open ? (
+        <Link href={open} className={linkButtonClass}>
+          Open
+        </Link>
+      ) : null}
+    </div>
+  );
+}
+
+/** Whether a pack's label has been printed. "Not printed" is the thing the store keeper is looking for. */
+export function PrintedTag({ printedAt }: { printedAt: Date | null }) {
+  if (!printedAt) return <Tag tone="warn">Not printed</Tag>;
+  return <Tag tone="ok">Printed</Tag>;
+}
+
+/** "Showing the first 500 of 1,800." when a list was cut short. Renders nothing when everything is shown. */
+export function ShowingNote({ shown, total, noun }: { shown: number; total: number; noun: string }) {
+  if (total <= shown) return null;
+  return (
+    <p className="mt-3 text-sm text-muted">
+      Showing the first {shown.toLocaleString("en-GB")} of {total.toLocaleString("en-GB")} {noun}.
+    </p>
+  );
+}

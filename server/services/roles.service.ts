@@ -1,0 +1,139 @@
+import "server-only";
+import { asc, count, eq, or, sql } from "drizzle-orm";
+import { db } from "../db/client";
+import { isUniqueViolation } from "../db/errors";
+import { roles, users } from "../db/schema";
+import { NotFoundError, ValidationError } from "../domain/errors";
+import { TICKABLE_PERMISSIONS, type StoredPermission } from "../auth/permissions";
+import { forgetSession } from "../auth/session";
+import type { RoleInput, RoleUpdate } from "../../types/admin";
+import type { DbOrTx } from "../audit/events";
+
+// Roles: what each kind of staff member may do. Admins edit them under Admin > Roles.
+// The caller checks the manage_roles permission.
+//
+// A role has a code that never changes (users point at it) and a name that can be edited freely.
+// The Admin role is locked: its permissions come from the application code and it cannot be deleted,
+// so there is always a role that can manage users and roles.
+
+export interface RoleRow {
+  code: string;
+  name: string;
+  description: string;
+  /** What the role grants right now. For a locked role this is the fixed list, whatever is stored. */
+  permissions: StoredPermission[];
+  locked: boolean;
+  userCount: number;
+}
+
+/** People who hold the role, as their main one or as a further one. */
+const holdsRole = (code: typeof roles.code | string) => or(eq(users.role, code), sql`${code} = any(${users.extraRoleCodes})`);
+
+/** The stored list, cleaned: ticks the screen offers only, each once, in the order the screen shows them. */
+function cleanPermissions(list: readonly string[]): StoredPermission[] {
+  const wanted = new Set(list);
+  return TICKABLE_PERMISSIONS.filter((p) => wanted.has(p));
+}
+
+export async function listRoles(conn: DbOrTx = db()): Promise<RoleRow[]> {
+  const rows = await conn
+    .select({
+      code: roles.code,
+      name: roles.name,
+      description: roles.description,
+      permissions: roles.permissions,
+      locked: roles.locked,
+      userCount: count(users.id),
+    })
+    .from(roles)
+    .leftJoin(users, holdsRole(roles.code))
+    .groupBy(roles.code)
+    .orderBy(asc(roles.name));
+  return rows.map((r) => ({
+    ...r,
+    permissions: r.locked ? [...TICKABLE_PERMISSIONS] : cleanPermissions(r.permissions),
+  }));
+}
+
+/** Every role for the Users screen: its name, code, and the ticks that say which places it covers. */
+export async function listRoleOptions(conn: DbOrTx = db()) {
+  return conn
+    .select({ code: roles.code, name: roles.name, permissions: roles.permissions, locked: roles.locked })
+    .from(roles)
+    .orderBy(asc(roles.name));
+}
+
+/** A code for a new role: the name in capitals with underscores, made unique with a number if needed. */
+async function newRoleCode(conn: DbOrTx, name: string): Promise<string> {
+  let base = name
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 34);
+  if (!/^[A-Z]/.test(base)) base = `ROLE_${base}`.replace(/_+$/, "");
+  if (base.length < 2) base = "ROLE";
+  const taken = new Set((await conn.select({ code: roles.code }).from(roles)).map((r) => r.code));
+  if (!taken.has(base)) return base;
+  for (let n = 2; n < 1000; n++) {
+    const candidate = `${base}_${n}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+  throw new ValidationError("Could not make a code for this role. Try a different name.");
+}
+
+export async function createRole(input: RoleInput, conn: DbOrTx = db()) {
+  const code = await newRoleCode(conn, input.name);
+  try {
+    const [row] = await conn
+      .insert(roles)
+      .values({
+        code,
+        name: input.name,
+        description: input.description,
+        permissions: cleanPermissions(input.permissions),
+        locked: false,
+      })
+      .returning();
+    return row;
+  } catch (err) {
+    if (isUniqueViolation(err)) throw new ValidationError(`A role called "${input.name}" already exists`);
+    throw err;
+  }
+}
+
+export async function updateRole(input: RoleUpdate, conn: DbOrTx = db()) {
+  const [current] = await conn.select().from(roles).where(eq(roles.code, input.code));
+  if (!current) throw new NotFoundError("Role");
+  try {
+    const [row] = await conn
+      .update(roles)
+      .set({
+        name: input.name,
+        description: input.description,
+        // A locked role keeps its permissions: only its name and description can change.
+        permissions: current.locked ? current.permissions : cleanPermissions(input.permissions),
+      })
+      .where(eq(roles.code, input.code))
+      .returning();
+    // Everyone holding this role should pick up the new permissions on their next request, not after the cache expires.
+    forgetSession();
+    return row;
+  } catch (err) {
+    if (isUniqueViolation(err)) throw new ValidationError(`A role called "${input.name}" already exists`);
+    throw err;
+  }
+}
+
+export async function deleteRole(code: string, conn: DbOrTx = db()) {
+  const [current] = await conn.select().from(roles).where(eq(roles.code, code));
+  if (!current) throw new NotFoundError("Role");
+  if (current.locked) throw new ValidationError(`${current.name} cannot be deleted`);
+  const [held] = await conn.select({ n: count() }).from(users).where(holdsRole(code));
+  const n = held?.n ?? 0;
+  if (n > 0) {
+    throw new ValidationError(
+      `${n} ${n === 1 ? "person has" : "people have"} the role ${current.name}. Give them another role first.`,
+    );
+  }
+  await conn.delete(roles).where(eq(roles.code, code));
+}
